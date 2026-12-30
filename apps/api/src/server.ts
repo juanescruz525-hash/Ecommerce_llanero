@@ -15,7 +15,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use('/api/v1', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false }), api);
 app.use((_req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 app.use(errorHandler);
-app.listen(env.PORT, () => console.log(`API listening on port ${env.PORT}`));
+app.listen(env.PORT, '0.0.0.0', () => console.log(`API listening on port ${env.PORT}`));
 
 // Expire abandoned simulated transactions. No inventory reservation exists to release.
 const paymentExpiryTimer = setInterval(() => {
