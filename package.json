@@ -1,0 +1,16 @@
+﻿{
+    "name":  "tienda-llanera",
+    "private":  true,
+    "workspaces":  [
+                       "apps/*"
+                   ],
+    "scripts":  {
+                    "dev:web":  "npm --workspace @llanera/web run dev",
+                    "dev:api":  "npm --workspace @llanera/api run dev",
+                    "seed:catalog":  "npm --workspace @llanera/api run seed:catalog",
+                    "build":  "npm run build --workspaces --if-present",
+                    "create:admin":  "npm --workspace @llanera/api run create:admin --",
+                    "test":  "npm --workspace @llanera/api test",
+                    "test:inventory:concurrency":  "npm --workspace @llanera/api run test:inventory:concurrency"
+                }
+}

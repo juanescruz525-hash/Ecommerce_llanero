@@ -1,0 +1,27 @@
+'use client';
+
+import { use, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api, currentSession, money } from '../../../lib/api';
+import { availableStock, ProductCard, type Product } from '../../../components/product-card';
+import { StorageImage } from '../../../components/storage-image';
+
+type Detail = Product & { sku: string; inventory: { quantity_available: number }[]; categories?: { name: string } };
+export default function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
+  const [product, setProduct] = useState<Detail | null>(null), [related, setRelated] = useState<Product[]>([]), [selectedImage, setSelectedImage] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [quantity, setQuantity] = useState(1), [busy, setBusy] = useState(true), [adding, setAdding] = useState(false);
+  useEffect(() => { api<{ data: Detail }>(`/products/${slug}`).then(async x => { setProduct(x.data); const r=await api<{data:Product[]}>(`/products/${slug}/related?limit=4`).catch(()=>({data:[]}));setRelated(r.data); }).catch(e => setError(e.message)).finally(() => setBusy(false)); }, [slug]);
+  async function add() {
+    setNotice(''); setAdding(true);
+    try { if (!(await currentSession())) { window.location.assign('/login'); return; } await api('/cart/items', { method: 'POST', body: JSON.stringify({ product_id: product!.id, quantity }) }); setNotice('La pieza quedó en tu carrito.'); }
+    catch (e) { setNotice((e as Error).message); } finally { setAdding(false); }
+  }
+  if (busy) return <section className="container product-detail"><div className="product-detail-skeleton" /><div className="product-info-skeleton"><span /><span /><span /><span /></div></section>;
+  if (error || !product) return <div className="container section"><div className="notice error" role="alert">{error || 'Producto no encontrado'}</div><Link className="text-link" href="/productos">Volver a la colección <span>↗</span></Link></div>;
+  const images = [...(product.product_images ?? [])].sort((a,b)=>(a.sort_order??0)-(b.sort_order??0));
+  const image = images.find(x=>x.storage_path===selectedImage) ?? images.find(x => x.is_primary) ?? images[0];
+  const storageBase=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const imageUrl = image && storageBase ? `${storageBase}/storage/v1/object/public/product-images/${image.storage_path}` : '';
+  const stock = availableStock(product) ?? 0;
+  return <><section className="container product-detail-wrap"><div className="breadcrumbs"><Link href="/">Inicio</Link><span>/</span><Link href="/productos">Colección</Link>{product.categories?.name && <><span>/</span><span>{product.categories.name}</span></>}</div><div className="product-detail"><div className="product-gallery"><div className="product-visual"><StorageImage src={imageUrl||null} alt={image?.alt_text || product.name} variant="detail"/><span className="visual-caption">{product.categories?.name || 'COLECCIÓN LLANERA'}</span></div>{images.length>1&&<div className="product-thumbnails" aria-label="Fotografías del producto">{images.map((item,index)=>{const src=storageBase?`${storageBase}/storage/v1/object/public/product-images/${item.storage_path}`:null;return <button key={item.storage_path} className={image?.storage_path===item.storage_path?'selected':''} onClick={()=>setSelectedImage(item.storage_path)} aria-label={`Ver fotografía ${index+1} de ${product.name}`} aria-pressed={image?.storage_path===item.storage_path}><StorageImage src={src} alt="" variant="thumb" decorative/></button>;})}</div>}</div><div className="product-info">{product.categories?.name && <div className="eyebrow">{product.categories.name}</div>}<span className="product-sku">REF. {product.sku}</span><h1>{product.name}</h1><div className="product-detail-price">{product.price_before_cop&&product.price_before_cop>product.price_cop&&<del>{money(product.price_before_cop)}</del>}{money(product.price_cop)} <span>COP</span></div><div className="detail-rule" />{product.description&&<p className="product-description">{product.description}</p>}<div className={`stock-indicator ${stock > 0 ? 'in-stock' : 'out-stock'}`}><span />{stock > 0 ? `${stock} ${stock === 1 ? 'unidad disponible' : 'unidades disponibles'}` : 'Agotado por ahora'}</div>{notice && <div className="notice" role="status">{notice}</div>}<div className="purchase-row"><label className="quantity-control">Cantidad<input aria-label="Cantidad" type="number" min="1" max={stock} value={quantity} disabled={!stock || adding} onChange={e => setQuantity(Math.max(1, Math.min(stock || 1, Number(e.target.value))))} /></label><button className="button add-to-cart" disabled={!stock || adding} onClick={add}>{adding ? 'Agregando…' : stock ? 'Agregar al carrito' : 'Sin existencias'} <span>↗</span></button></div><div className="product-assurances"><span><b>01</b> Pago simulado</span><span><b>02</b> Precios en COP</span></div><Link className="back-link" href="/productos">← Volver a la colección</Link></div></div></section>{related.length>0&&<section className="container related-section"><div className="section-heading"><div><div className="eyebrow">Para seguir explorando</div><h2>También puede interesarte.</h2></div><Link className="text-link" href="/productos">Ver colección <span>↗</span></Link></div><div className="grid product-grid">{related.map(p=><ProductCard key={p.id} product={p}/>)}</div></section>}</>;
+}
