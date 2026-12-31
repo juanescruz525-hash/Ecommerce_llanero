@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createSupabaseServerClient } from '../../../lib/supabase-server';
+import { isSameOriginRequest } from '../../../lib/request-origin';
 
 const email = z.string().trim().email().max(254).transform(v => v.toLowerCase());
 const password = z.string().min(10).max(128);
@@ -9,10 +10,6 @@ const registerSchema = z.object({
   password, confirm_password: z.string(), accepted_terms: z.literal(true),
 }).refine(v => v.password === v.confirm_password, { path: ['confirm_password'], message: 'Las contraseñas no coinciden.' });
 
-function sameOrigin(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  return origin === request.nextUrl.origin;
-}
 function jsonError(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 const attempts = new Map<string, { count: number; expiresAt: number }>();
 function overLimit(request: NextRequest, action: string) {
@@ -40,7 +37,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!sameOrigin(request)) return jsonError('Origen de solicitud no permitido.', 403);
+  if (!isSameOriginRequest(request)) return jsonError('Origen de solicitud no permitido.', 403);
   const action = request.nextUrl.searchParams.get('action');
   if (action && overLimit(request, action)) return jsonError('Demasiados intentos. Espera unos minutos e inténtalo de nuevo.', 429);
   try {

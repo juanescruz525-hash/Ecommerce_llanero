@@ -1,10 +1,11 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '../../../../lib/supabase-server';
+import { isSameOriginRequest } from '../../../../lib/request-origin';
 
 const allowedMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   if (!allowedMethods.has(request.method)) return NextResponse.json({ error: 'Metodo no permitido.' }, { status: 405 });
-  if (request.method !== 'GET' && request.method !== 'HEAD' && request.headers.get('origin') !== request.nextUrl.origin) {
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !isSameOriginRequest(request)) {
     return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
   }
   const { path } = await context.params;
